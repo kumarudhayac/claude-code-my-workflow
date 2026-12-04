@@ -8,6 +8,7 @@
 **Project:** [YOUR PROJECT NAME]
 **Institution:** [YOUR INSTITUTION]
 **Branch:** main
+**Stack:** Python 3 + Markdown (primary). LaTeX/Beamer, Quarto and R/Stata tooling ships with the template but is optional and not installed on this machine.
 
 ---
 
@@ -28,8 +29,9 @@ and the usual outcome is that all four get thrown away.
 ## Core Principles
 
 - **Plan first** -- enter plan mode before non-trivial tasks; save plans to `quality_reports/plans/`
-- **Verify after** -- when a task changes a `.tex`, `.qmd`, or `.R` file, compile or render it and confirm the output before reporting done
-- **Single source of truth** -- Beamer `.tex` is authoritative; Quarto `.qmd` derives from it
+- **Verify after** -- when a task changes a `.py` script, run it and confirm its outputs exist and look right; when it changes a `.md` document, check its links and that it reads correctly; for `.tex`, `.qmd`, or `.R` (optional stack), compile or render before reporting done
+- **Python conventions** -- scripts follow [`python-code-conventions.md`](.claude/rules/python-code-conventions.md)
+- **Single source of truth** -- one authoritative file per artifact; for the optional slide stack, Beamer `.tex` is authoritative and Quarto `.qmd` derives from it
 - **Quality gates** -- nothing ships below 80/100
 - **[LEARN] tags** -- when corrected, save `[LEARN:category] wrong → right` to [MEMORY.md](MEMORY.md)
 
@@ -66,13 +68,16 @@ Nothing clears work until it has a row in [`quality_reports/qualification/LEDGER
 ├── CLAUDE.MD                    # This file
 ├── .claude/                     # Rules, skills, agents, hooks
 ├── Bibliography_base.bib        # Centralized bibliography
-├── Figures/                     # Figures and images
-├── Preambles/header.tex         # LaTeX headers
-├── Slides/                      # Beamer .tex files
-├── Quarto/                      # RevealJS .qmd files + theme
-├── docs/                        # GitHub Pages (auto-generated)
-├── scripts/                     # Utility scripts + analysis code (numbered stages)
+├── data/raw/                    # Raw inputs — read-only; code never writes here
+├── notes/                       # Markdown notes, reading summaries, drafts
+├── scripts/                     # Utility scripts + analysis code
+│   └── python/                  # Numbered stages: 00_run_all.py, 01_load.py, 02_clean.py, …
 ├── output/                      # Generated tables, figures, logs (created by the code)
+├── Figures/                     # Static figures and images
+├── Preambles/header.tex         # LaTeX headers            (optional slide stack)
+├── Slides/                      # Beamer .tex files        (optional slide stack)
+├── Quarto/                      # RevealJS .qmd files      (optional slide stack)
+├── docs/                        # GitHub Pages (auto-generated)
 ├── quality_reports/             # Plans, session logs, merge reports, decision records
 ├── explorations/                # Research sandbox (see rules)
 ├── templates/                   # Session log, quality report templates
@@ -82,6 +87,18 @@ Nothing clears work until it has a row in [`quality_reports/qualification/LEDGER
 ---
 
 ## Commands
+
+```bash
+# Python analysis pipeline (runs every numbered stage in order)
+python3 scripts/python/00_run_all.py
+
+# Backtest: is the repo internally consistent and currently true?
+# (surface-sync + skill-integrity + model-versions + links + spec-conformance + staleness + repo-hygiene + derived-counts + ledger-coverage + hook-battery + portability)
+# Run this after ANY change. Also runs in pre-commit and CI.
+./scripts/backtest.sh
+```
+
+### Optional: slides (needs XeLaTeX / Quarto, not installed here)
 
 ```bash
 # LaTeX (3-pass, XeLaTeX only)
@@ -98,11 +115,6 @@ python3 scripts/quality_score.py Quarto/file.qmd
 
 # Palette sync (LaTeX ↔ SCSS)
 ./scripts/check-palette-sync.sh
-
-# Backtest: is the repo internally consistent and currently true?
-# (surface-sync + skill-integrity + model-versions + links + spec-conformance + staleness + repo-hygiene + derived-counts + ledger-coverage + hook-battery + portability)
-# Run this after ANY change. Also runs in pre-commit and CI.
-./scripts/backtest.sh
 ```
 
 **Palette contract:** color names in `Preambles/header.tex` must match SCSS variables in `Quarto/theme-template.scss`. See [`Preambles/README.md`](Preambles/README.md).
@@ -139,7 +151,11 @@ Stata (`/stata-replication`), R packages (`/r-package-check`), TikZ (`/extract-t
 <!-- CUSTOMIZE: Replace placeholder rows ([your-env], [.your-class]) with your own.
      Delete the rows marked "(example — delete)" once you've added yours. -->
 
-## Beamer Custom Environments
+## Optional Slide Stack
+
+Only relevant if you install XeLaTeX / Quarto and start making decks.
+
+### Beamer Custom Environments
 
 | Environment | Effect | Use Case |
 | --- | --- | --- |
@@ -147,7 +163,7 @@ Stata (`/stata-replication`), R packages (`/r-package-check`), TikZ (`/extract-t
 | `keybox` | Gold background box | Key points *(example — delete)* |
 | `definitionbox[Title]` | Blue-bordered titled box | Formal definitions *(example — delete)* |
 
-## Quarto CSS Classes
+### Quarto CSS Classes
 
 | Class | Effect | Use Case |
 | --- | --- | --- |
@@ -159,7 +175,8 @@ Stata (`/stata-replication`), R packages (`/r-package-check`), TikZ (`/extract-t
 
 ## Current Project State
 
-| Lecture | Beamer | Quarto | Key Content |
+| Workstream | Main files | Status | Notes |
 | --- | --- | --- | --- |
-| HelloWorld *(sample — delete when ready)* | `HelloWorld.tex` | `HelloWorld.qmd` | Minimal deck to verify setup |
-| 1: [Topic] | `Lecture01_Topic.tex` | `Lecture1_Topic.qmd` | [Brief description] |
+| [Analysis: topic] | `scripts/python/01_load.py` … | [not started] | [Brief description] |
+| [Notes: topic] | `notes/[topic].md` | [not started] | [Brief description] |
+| HelloWorld decks *(template sample, optional stack)* | `Slides/HelloWorld.tex`, `Quarto/HelloWorld.qmd` | sample | Needs XeLaTeX / Quarto |

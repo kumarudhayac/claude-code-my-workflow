@@ -198,7 +198,7 @@ This workflow is designed as a **single hub for an entire research program** —
 ## What's Included
 
 <details>
-<summary><strong>18 agents, 62 skills, 37 rules, 9 hooks</strong> (click to expand)</summary>
+<summary><strong>18 agents, 62 skills, 38 rules, 9 hooks</strong> (click to expand)</summary>
 
 ### Agents (`.claude/agents/`)
 
