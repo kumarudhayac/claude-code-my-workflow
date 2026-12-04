@@ -152,8 +152,10 @@ if command -v cygpath >/dev/null 2>&1; then
         sed -e "s|$_TMP_RE|$_TMP_NATIVE|g" -e "s|$_ROOT_RE|$_ROOT_NATIVE|g" "$1" > "$1.native"
         printf '%s' "$1.native"
     }
+    _native() { cygpath -w "$1"; }
 else
     _ev() { printf '%s' "$1"; }
+    _native() { printf '%s' "$1"; }
 fi
 
 # ── --fixture-selftest: the child half of cases e1-e3 ──────────────────────
@@ -196,8 +198,16 @@ fire() {  # fire <hook-file> <event-json> [VAR=VAL ...]  -> sets OUT, RC
     # the directory it was ASKED about. `env` applies -u first and the
     # trailing VAR=VAL assignments second, so a case that wants one back gets it.
     local hook="$1" ev="$2"; shift 2
+    # A case that moves HOME moves USERPROFILE with it: on Windows Path.home()
+    # reads USERPROFILE, so a HOME-only case shared the developer's real
+    # ~/.claude/sessions with every other case (f8 and f16 failed there).
+    local a home_too=()
+    for a in "$@"; do
+        case "$a" in HOME=*) home_too+=("USERPROFILE=$(_native "${a#HOME=}")") ;; esac
+    done
     OUT="$(env -u ALLOW_DIRTY_MERGE \
-           "${UNSET_GIT_ENV[@]}" "$@" python3 "$HOOKS/$hook" < "$(_ev "$ev")" 2>/dev/null)"
+           "${UNSET_GIT_ENV[@]}" "$@" ${home_too[@]+"${home_too[@]}"} \
+           python3 "$HOOKS/$hook" < "$(_ev "$ev")" 2>/dev/null)"
     RC=$?
 }
 verdict() {  # verdict <text> — hand a LOCALLY computed result to the expect_
@@ -523,7 +533,40 @@ esac
 echo "port 22"
 FAKESSH
 chmod +x "$FGH/gh" "$FGH/ssh"
-NOGH="$TMP/nogh"; mkdir -p "$NOGH"; ln -s "$(command -v python3)" "$NOGH/python3"
+# Windows: the hooks run `subprocess.run(["gh", ...])`, and CreateProcess starts
+# only a real .exe -- a bash script named gh is invisible to it, and the real
+# ssh.exe further down PATH answered instead of the fake. So each stand-in also
+# gets a .exe: pip's console-script launcher (distlib t64.exe) with a zipped
+# __main__.py that runs the bash script above, so the fakes' logic stays in one
+# place. On POSIX cygpath is absent and nothing is built.
+if command -v cygpath >/dev/null 2>&1; then
+    python3 - "$(cygpath -m "$FGH")" "$(cygpath -m "$(command -v bash)")" <<'MKEXE' || {
+import io, os, platform, sys, zipfile
+fgh, bash = sys.argv[1:3]
+from pip._vendor import distlib
+stub = "t64-arm.exe" if platform.machine().upper().startswith("ARM") else "t64.exe"
+with open(os.path.join(os.path.dirname(distlib.__file__), stub), "rb") as f:
+    launcher = f.read()
+for name in ("gh", "ssh"):
+    main = ("import subprocess, sys\n"
+            f"sys.exit(subprocess.run([{bash!r}, {fgh + '/' + name!r}, *sys.argv[1:]]).returncode)\n")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("__main__.py", main)
+    with open(os.path.join(fgh, name + ".exe"), "wb") as f:
+        f.write(launcher + f'#!"{sys.executable}"\n'.encode() + buf.getvalue())
+MKEXE
+        echo "hook-battery: CANNOT RUN -- could not build gh.exe/ssh.exe stand-ins (needs pip's distlib launcher)" >&2
+        exit 2
+    }
+fi
+NOGH="$TMP/nogh"; mkdir -p "$NOGH"
+# h9 needs python3 on a PATH that holds nothing else. Windows refuses ln -s
+# without Developer Mode, so a one-line wrapper stands in for the link there.
+if ! ln -s "$(command -v python3)" "$NOGH/python3" 2>/dev/null; then
+    printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v python3)" > "$NOGH/python3"
+    chmod +x "$NOGH/python3"
+fi
 
 python3 - "$TMP" <<'MKISSUES'
 import json, sys

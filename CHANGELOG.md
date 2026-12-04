@@ -22,6 +22,7 @@ Adapts the template to a Python + Markdown workspace, and makes the portability 
 ### Fixed
 
 - Portability tests on a Windows host: hook tests redirect `USERPROFILE` as well as `HOME` (the hooks under test were writing the real `~/.claude/sessions`), `_winsim` loads modules natively on Windows, and CRLF and reader-thread decoding are handled. The `gh`-stub cases are skipped there, because Windows cannot exec a sh script.
+- Hook battery on a Windows host: a case that sets `HOME` also sets `USERPROFILE`; the fake `gh` and `ssh` get `.exe` stand-ins (pip's console-script launcher running the same bash fakes), because the hooks start them with `subprocess` and Windows only starts a real `.exe`; and h9's `python3` link falls back to a wrapper script where `ln -s` is refused. Battery cases and their logic are unchanged.
 
 **Inventory at release: 62 skills, 18 agents, 38 rules, 9 hooks, 11 gates**
 (standing hook battery: 123 cases, seconds to run; portability suite: 134 cases).
