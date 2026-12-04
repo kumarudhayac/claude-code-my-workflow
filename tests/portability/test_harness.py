@@ -79,7 +79,10 @@ class HostMechanisms(unittest.TestCase):
                 "'import sys; sys.stdout.buffer.write(bytes([0xe2, 0x80, 0x9d]))'],"
                 " capture_output=True, text=True)\n")
         r = _winsim.in_code_page("cp1252", code, env=_clean(), timeout=60)
-        self.assertNotEqual(r.returncode, 0, r.stderr)
+        # On Windows, subprocess decodes in a reader thread: the error is printed from
+        # that thread and the child still exits 0, so the exit code proves nothing there.
+        if os.name != "nt":
+            self.assertNotEqual(r.returncode, 0, r.stderr)
         self.assertIn(b"UnicodeDecodeError", r.stderr)
 
     @_winsim.needs_getencoding
@@ -102,7 +105,7 @@ class HostMechanisms(unittest.TestCase):
                                cwd=SUITE, capture_output=True, env=_clean(), timeout=300)
         out = r.stdout.decode("utf-8", "replace") + r.stderr.decode("utf-8", "replace")
         for case in cases:
-            self.assertRegex(out, rf"(?m)^{case.rsplit('.', 1)[1]} \(.*\) \.\.\. (FAIL|ERROR)$", out)
+            self.assertRegex(out, rf"(?m)^{case.rsplit('.', 1)[1]} \(.*\) \.\.\. (FAIL|ERROR)\r?$", out)
         # ...and for the reason each pins: Á (C3 81) has no cp1252 reading, ã comes back as Ã£.
         self.assertIn("UnicodeDecodeError", out)
         self.assertIn("lembrete_sessÃ£o.py", out)

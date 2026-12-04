@@ -50,11 +50,13 @@ Repeat
 
 ## Non-Negotiables (Customize These)
 
-<!-- Replace with YOUR project's locked-in preferences -->
+<!-- Python + Markdown project. Full standard: .claude/rules/python-code-conventions.md -->
 
-- [YOUR PATH CONVENTION] (e.g., `here::here()` for R, relative paths for LaTeX)
-- [YOUR SEED CONVENTION] (e.g., `set.seed()` once at top for stochastic code)
-- [YOUR FIGURE STANDARDS] (e.g., white bg, 300 DPI, custom theme)
+- **Paths:** `pathlib.Path`, relative to the repo root (`ROOT = Path(__file__).resolve().parents[2]` in `scripts/python/`); no absolute paths
+- **Seeds:** one generator per script, `rng = np.random.default_rng(YYYYMMDD)`, created at the top and passed down; no global `np.random.seed`
+- **Data:** never write into `data/raw/`; all generated files go to `output/`
+- **Figures:** saved to `output/figures/`, white background, 300 DPI (`fig.savefig(..., dpi=300)`)
+- **Dependencies:** `requirements.txt` updated whenever a new package is imported
 - [YOUR COLOR PALETTE] (e.g., institutional colors)
 - [YOUR TOLERANCE THRESHOLDS] (e.g., 1e-6 for point estimates)
 

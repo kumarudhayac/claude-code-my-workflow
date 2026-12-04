@@ -50,6 +50,9 @@ def clean_env(home, **extra):
     env = {k: v for k, v in os.environ.items()
            if k not in _SCRUB and (not k.startswith("GIT_") or k == "GIT_EXEC_PATH")}
     env["HOME"] = home
+    # Windows: Path.home()/expanduser read USERPROFILE, not HOME. Without this the
+    # hooks under test read and write the developer's real ~/.claude/sessions.
+    env["USERPROFILE"] = home
     env.update(extra)
     return env
 
@@ -309,7 +312,8 @@ class ClaimReconcileWindowsPaths(_Proj):
     def edit(self, file_path):
         ev = {"tool_name": "Edit", "tool_input": {"file_path": file_path}}
         return sim_fire("claim-reconcile.py", ev,
-                        {"HOME": self.home, "CLAUDE_PROJECT_DIR": _winsim.to_win(self.proj)})
+                        {"HOME": self.home, "USERPROFILE": self.home,
+                         "CLAUDE_PROJECT_DIR": _winsim.to_win(self.proj)})
 
     def test_backslash_script_and_output_are_stale(self):
         for rel in ("scripts/analysis.R", "output/main.rds"):
@@ -319,7 +323,10 @@ class ClaimReconcileWindowsPaths(_Proj):
                 self.assertIn("STALE", out)
 
     def test_forward_slash_drive_path_is_stale(self):
-        p = "C:" + os.path.join(self.proj, "scripts", "analysis.R")
+        p = os.path.join(self.proj, "scripts", "analysis.R")
+        # Under the simulation C: is the POSIX root; on a Windows host the path
+        # already carries its drive, so only the separators change.
+        p = p.replace("\\", "/") if _winsim.NATIVE else "C:" + p
         out = self.edit(p)
         self.assertIn("scripts/analysis.R changed", out)
         self.assertIn("STALE", out)
@@ -519,6 +526,10 @@ class SessionHandoffStdin(_Tmp):
         self.assertEqual(fire("session-handoff.py", start, env)[0], "")
 
 
+# The stand-in `gh` is a #!/bin/sh script; Windows starts only a real .exe from
+# subprocess, so on a Windows host these cases would measure the fixture (same
+# convention as test_gates.POSIX_HOST).
+@unittest.skipIf(os.name == "nt", "the fake gh is a sh script, which Windows cannot exec")
 class OpenIssuesGhOutput(_Tmp):
     """nonguard-hooks-stdin-silent (open-issues): `gh api` output was decoded with the
     locale code page; one title holding ” made the whole list disappear on Windows."""

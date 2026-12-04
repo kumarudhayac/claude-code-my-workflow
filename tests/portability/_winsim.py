@@ -309,7 +309,7 @@ def run_main(path, argv=None, stdin=None, cwd=None):
         sys.stdin = io.StringIO(stdin)
     try:
         if cwd:
-            _os.chdir(to_posix(cwd))
+            _os.chdir(cwd if NATIVE else to_posix(cwd))
         try:
             load(path, as_main=True, argv=[to_win(_os.path.abspath(path))] + list(argv or []))
         except SystemExit as e:
@@ -425,15 +425,23 @@ _FAKES = {"os": fake, "os.path": nt, "subprocess": fsub, "pathlib": fpathlib,
           "glob": fglob, "fnmatch": ffnmatch}
 
 
+# On a real Windows host there is nothing to simulate: os is already ntpath and
+# pathlib already WindowsPath, while the fakes map C:\ onto the POSIX root and so
+# point at the wrong place. The module is then loaded with the host's own modules.
+NATIVE = _os.name == "nt"
+
+
 def load(path, name=None, argv=None, as_main=False):  # noqa: F811 (override)
     path = _os.path.abspath(path)
     name = name or ("__main__" if as_main else "mod_" + _os.path.basename(path).replace("-", "_").replace(".", "_"))
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
-    mod.__file__ = to_win(path)
-    mod.open = fake_open
-    saved = {k: sys.modules.get(k) for k in _FAKES}
-    sys.modules.update(_FAKES)
+    fakes = {} if NATIVE else _FAKES
+    if not NATIVE:
+        mod.__file__ = to_win(path)
+        mod.open = fake_open
+    saved = {k: sys.modules.get(k) for k in fakes}
+    sys.modules.update(fakes)
     old_argv = sys.argv
     if argv is not None:
         sys.argv = argv
